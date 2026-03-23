@@ -5,7 +5,6 @@ using SecureBank.Authorization;
 using SecureBank.Ctf.Models;
 using SecureBank.DAL.DBModels;
 using SecureBank.Helpers;
-using SecureBank.Helpers.Authorization;
 using SecureBank.Interfaces;
 using System;
 using System.Collections.Generic;
@@ -35,7 +34,7 @@ namespace SecureBank.Ctf.Authorization
             IEnumerable<Claim> claims = _cookieService.GetClaims(context.HttpContext);
 
             string userName = claims
-                .Where(x => x.Type == CookieConstants.USERNAME_CALIM_TYPE)
+                .Where(x => x.Type == CookieConstants.USERNAME_CLAIM_TYPE)
                 .Select(x => x.Value)
                 .SingleOrDefault();
 
@@ -49,11 +48,11 @@ namespace SecureBank.Ctf.Authorization
                 {
                     CtfOptions ctfOptions = context.HttpContext.RequestServices.GetRequiredService<IOptions<CtfOptions>>().Value;
 
-                    CtfChallangeModel ctfChallange = ctfOptions.CtfChallanges
+                    CtfChallengeModel ctfChallenge = ctfOptions.CtfChallenges
                         .Where(x => x.Type == CtfChallengeTypes.ChangeRoleInCookie)
                         .Single();
 
-                    context.HttpContext.Response.Headers.Add(ctfChallange.FlagKey, ctfChallange.Flag);
+                    context.HttpContext.Response.Headers.Add(ctfChallenge.FlagKey, ctfChallenge.Flag);
                 }
             }
             else
@@ -76,7 +75,7 @@ namespace SecureBank.Ctf.Authorization
 
             if (ctfOptions.CtfChallengeOptions.MissingAuthentication)
             {
-                CtfChallangeModel missingAuth = ctfOptions.CtfChallanges
+                CtfChallengeModel missingAuth = ctfOptions.CtfChallenges
                     .Where(x => x.Type == CtfChallengeTypes.MissingAuthentication)
                     .Single();
 

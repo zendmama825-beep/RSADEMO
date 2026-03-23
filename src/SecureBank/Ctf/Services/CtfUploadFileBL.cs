@@ -3,10 +3,8 @@ using Microsoft.Extensions.Options;
 using SecureBank.Ctf.Models;
 using SecureBank.Services;
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Threading.Tasks;
 using System.Xml;
 
 namespace SecureBank.Ctf.Services
@@ -35,7 +33,25 @@ namespace SecureBank.Ctf.Services
 
             if(_ctfOptions.CtfChallengeOptions.XxeInjection)
             {
-                parsedXml = base.ParseXml(xml);
+                try
+                {
+                    parsedXml = base.ParseXml(xml);
+                }
+                catch(Exception ex)
+                {
+                    if(_ctfOptions.CtfChallengeOptions.ExceptionHandlingTransactionUpload)
+                    {
+                        CtfChallengeModel exceptionHandlingChallenge = _ctfOptions.CtfChallenges
+                            .Where(x => x.Type == CtfChallengeTypes.ExceptionHandling)
+                            .Single();
+
+                        throw new Exception(exceptionHandlingChallenge.Flag, ex);
+                    }
+                    else
+                    {
+                        return null;
+                    }
+                }
 
                 if (parsedXml != null)
                 {
@@ -45,13 +61,13 @@ namespace SecureBank.Ctf.Services
                     }
                     catch (Exception)
                     {
-                        CtfChallangeModel xxeChallange = _ctfOptions.CtfChallanges
+                        CtfChallengeModel xxeChallenge = _ctfOptions.CtfChallenges
                             .Where(x => x.Type == CtfChallengeTypes.XxeInjection)
                             .Single();
 
                         if (CTF_XEE_FILES.Any(x => xml.Contains(x)))
                         {
-                            _httpContextAccessor.HttpContext.Response.Headers.Add(xxeChallange.FlagKey, xxeChallange.Flag);
+                            _httpContextAccessor.HttpContext.Response.Headers.Add(xxeChallenge.FlagKey, xxeChallenge.Flag);
                         }
                     }
                 }

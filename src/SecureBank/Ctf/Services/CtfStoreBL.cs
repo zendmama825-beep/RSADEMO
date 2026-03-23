@@ -24,7 +24,7 @@ namespace SecureBank.Ctf.Services
         /// username
         /// productId
         /// </summary>
-        private const string SIMULTANEOUS_REQUESTS_KEY = "simultenous_{0}_{1}";
+        private const string SIMULTANEOUS_REQUESTS_KEY = "simultaneous_{0}_{1}";
 
         private readonly TimeSpan SIMULTANEOUS_REQUESTS_WAIT_FOR = new TimeSpan(0, 0, 1);
         private readonly TimeSpan LOCK_BUY_REQUEST_FOR = new TimeSpan(0, 0, 1);
@@ -50,9 +50,9 @@ namespace SecureBank.Ctf.Services
         public async override Task<bool> BuyProduct(BuyProductReq buyProductReq, string userName)
         {
             string cacheKey = string.Format(SIMULTANEOUS_REQUESTS_KEY, userName, buyProductReq.Id);
-            if(_memoryCache.TryGetValue(cacheKey, out string value))
+            if (_memoryCache.TryGetValue(cacheKey, out string value))
             {
-                if(!_ctfOptions.CtfChallengeOptions.SimultaneousRequest)
+                if (!_ctfOptions.CtfChallengeOptions.SimultaneousRequest)
                 {
                     return false;
                 }
@@ -62,13 +62,13 @@ namespace SecureBank.Ctf.Services
 
             bool result = await base.BuyProduct(buyProductReq, userName);
 
-            if(_ctfOptions.CtfChallengeOptions.InvalidModelStore)
+            if (_ctfOptions.CtfChallengeOptions.InvalidModelStore)
             {
                 List<StoreItem> storeItems = await _storeAPICalls.GetStoreItemsAsync();
                 if (storeItems != null)
                 {
-                    CtfChallangeModel invalidModelChallange = _ctfOptions.CtfChallanges
-                        .Where(x => x.Type == CtfChallengeTypes.InvalidModel)
+                    CtfChallengeModel invalidModelChallenge = _ctfOptions.CtfChallenges
+                        .Where(x => x.Type == CtfChallengeTypes.InvalidStoreModel)
                         .Single();
 
                     StoreItem storeItem = storeItems
@@ -78,7 +78,7 @@ namespace SecureBank.Ctf.Services
                     {
                         if (storeItem.Price != buyProductReq.Price)
                         {
-                            _httpContextAccessor.HttpContext.Response.Headers.Add(invalidModelChallange.FlagKey, invalidModelChallange.Flag);
+                            _httpContextAccessor.HttpContext.Response.Headers.Add(invalidModelChallenge.FlagKey, invalidModelChallenge.Flag);
                         }
                     }
                 }
@@ -91,60 +91,63 @@ namespace SecureBank.Ctf.Services
 
         protected override async Task<bool> Pay(BuyProductReq buyProductReq, string userName)
         {
-            double accountBalance = _transactionDAO.GetAccountbalance(userName);
+            double accountBalance = _transactionDAO.GetAccountBalance(userName);
             Stopwatch stopwatch = new Stopwatch();
+            stopwatch.Start();
+            double amountToPay;
 
-            if (_ctfOptions.CtfChallengeOptions.SimultaneousRequest)
-            {
-                stopwatch.Start();
-            }
+            amountToPay = buyProductReq.Price * buyProductReq.Quantity;
 
-            double ammountToPay;
-            if (_ctfOptions.CtfChallengeOptions.InvalidModelStore)
-            {
-                ammountToPay = buyProductReq.Price * buyProductReq.Quantity;
-            }
-            else
-            {
-                List<StoreItem> storeItems = await _storeAPICalls.GetStoreItemsAsync();
-                if (storeItems == null)
-                {
-                    return false;
-                }
 
-                StoreItem storeItem = storeItems
-                    .Where(x => x.Id == buyProductReq.Id)
-                    .SingleOrDefault();
-                if (storeItem == null)
-                {
-                    return false;
-                }
-
-                ammountToPay = storeItem.Price * buyProductReq.Quantity;
-            }
-
-            if(_ctfOptions.CtfChallengeOptions.SimultaneousRequest)
-            {
-                stopwatch.Stop();
-
-                TimeSpan sleepFor = SIMULTANEOUS_REQUESTS_WAIT_FOR - stopwatch.Elapsed;
-                if (sleepFor.TotalMilliseconds > 0)
-                {
-                    await Task.Delay(sleepFor);
-                }
-            }
-
-            if (accountBalance < ammountToPay)
+            List<StoreItem> storeItems = await _storeAPICalls.GetStoreItemsAsync();
+            if (storeItems == null)
             {
                 return false;
             }
 
-            if(_ctfOptions.CtfChallengeOptions.SimultaneousRequest)
+            StoreItem storeItem = storeItems
+                .Where(x => x.Id == buyProductReq.Id)
+                .SingleOrDefault();
+            if (storeItem == null)
             {
-                double accountBalanceAfterWait = _transactionDAO.GetAccountbalance(userName);
-                if(accountBalanceAfterWait < ammountToPay)
+                return false;
+            }
+            if (_ctfOptions.CtfChallengeOptions.InvalidModelStore)
+            {
+                if (storeItem.Price != buyProductReq.Price)
                 {
-                    CtfChallangeModel simultaneousRequest = _ctfOptions.CtfChallanges
+                    CtfChallengeModel invalidStoreModelRequest = _ctfOptions.CtfChallenges
+                           .Where(x => x.Type == CtfChallengeTypes.InvalidStoreModel)
+                           .SingleOrDefault();
+
+                    _httpContextAccessor.HttpContext.Response.Headers.Add(invalidStoreModelRequest.FlagKey, invalidStoreModelRequest.Flag);
+                }
+            }
+            else
+            {
+                amountToPay = storeItem.Price * buyProductReq.Quantity;
+            }
+
+
+            stopwatch.Stop();
+
+            TimeSpan sleepFor = SIMULTANEOUS_REQUESTS_WAIT_FOR - stopwatch.Elapsed;
+            if (sleepFor.TotalMilliseconds > 0)
+            {
+                await Task.Delay(sleepFor);
+            }
+            if (accountBalance < amountToPay)
+            {
+                return false;
+            }
+
+
+            double accountBalanceAfterWait = _transactionDAO.GetAccountBalance(userName);
+            if (accountBalanceAfterWait < amountToPay)
+            {
+                if (_ctfOptions.CtfChallengeOptions.SimultaneousRequest)
+                {
+                    CtfChallengeModel simultaneousRequest = _ctfOptions.CtfChallenges
                         .Where(x => x.Type == CtfChallengeTypes.SimultaneousRequest)
                         .SingleOrDefault();
 
@@ -154,7 +157,7 @@ namespace SecureBank.Ctf.Services
 
             DepositRequest depositRequest = new DepositRequest
             {
-                Amount = ammountToPay,
+                Amount = amountToPay,
                 Reason = TRANSACTION_REASON,
                 ReceiverId = TRANSACTION_RECIVER_ID,
                 SenderId = userName
@@ -163,17 +166,17 @@ namespace SecureBank.Ctf.Services
             return _transactionDAO.Pay(depositRequest);
         }
 
-        public override Task<List<PurcahseHistoryItemResp>> GetPurcahseHistory(string userName)
+        public override Task<List<PurcahseHistoryItemResp>> GetPurchaseHistory(string userName)
         {
-            if(userName != _httpContextAccessor.HttpContext.GetUserName())
+            if (userName != _httpContextAccessor.HttpContext.GetUserName())
             {
                 if (_ctfOptions.CtfChallengeOptions.SensitiveDataExposureStore)
                 {
-                    CtfChallangeModel sensitiveDataExpusure = _ctfOptions.CtfChallanges
+                    CtfChallengeModel sensitiveDataExposure = _ctfOptions.CtfChallenges
                         .Where(x => x.Type == CtfChallengeTypes.SensitiveDataExposure)
                         .Single();
 
-                    _httpContextAccessor.HttpContext.Response.Headers.Add(sensitiveDataExpusure.FlagKey, sensitiveDataExpusure.Flag);
+                    _httpContextAccessor.HttpContext.Response.Headers.Add(sensitiveDataExposure.FlagKey, sensitiveDataExposure.Flag);
                 }
                 else
                 {
@@ -181,7 +184,7 @@ namespace SecureBank.Ctf.Services
                 }
             }
 
-            return base.GetPurcahseHistory(userName);
+            return base.GetPurchaseHistory(userName);
         }
     }
 }

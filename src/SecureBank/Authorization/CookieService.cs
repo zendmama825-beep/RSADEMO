@@ -50,11 +50,11 @@ namespace SecureBank.Authorization
             random.NextBytes(byteArray);
 
             string cookieHash = Sha256HashUtils.ComputeSha256Hash(byteArray);
-            string inrole = user.Role.ToString();
+            string inRole = user.Role.ToString();
 
             if (user.Role > ADMIN_ROLE)
             {
-                inrole = ADMIN_ROLE_COOKIE_VALUE;
+                inRole = ADMIN_ROLE_COOKIE_VALUE;
             }
 
             IUserDAO userDAO = context.RequestServices.GetRequiredService<IUserDAO>();
@@ -65,7 +65,7 @@ namespace SecureBank.Authorization
                 return null;
             }
 
-            string allCookie = string.Format(COOKIE_FORMAT, EncoderUtils.Base64Encode(user.UserName), cookieHash, inrole);
+            string allCookie = string.Format(COOKIE_FORMAT, EncoderUtils.Base64Encode(user.UserName), cookieHash, inRole);
 
             CookieOptions cookieOptions = new CookieOptions
             {
@@ -131,9 +131,9 @@ namespace SecureBank.Authorization
         {
             Claim[] claims = new[]
             {
-                new Claim(CookieConstants.AUTHENTICATED_CALIM_TYPE, "True"),
-                new Claim(CookieConstants.USERNAME_CALIM_TYPE, EncoderUtils.Base64Decode(GetUserName(cookie))),
-                new Claim(CookieConstants.ROLE_CALIM_TYPE, GetRole(cookie)),
+                new Claim(CookieConstants.AUTHENTICATED_CLAIM_TYPE, "True"),
+                new Claim(CookieConstants.USERNAME_CLAIM_TYPE, EncoderUtils.Base64Decode(GetUserName(cookie))),
+                new Claim(CookieConstants.ROLE_CLAIM_TYPE, GetRole(cookie)),
             };
 
             return claims;

@@ -26,17 +26,16 @@ namespace SecureBank.Ctf.Services
         public override async Task<DataTableResp<StoreItem>> GetStoreItems()
         {
             DataTableResp<StoreItem> storeItems = await base.GetStoreItems();
-
             if (_ctfOptions.CtfChallengeOptions.TableXss)
             {
                 bool xss = storeItems.Data.Any(x => CtfConstants.XXS_KEYVORDS.Any(c => (x.Name?.Contains(c) ?? false) || (x.Description?.Contains(c) ?? false)));
                 if (xss)
                 {
-                    CtfChallangeModel xxsChallange = _ctfOptions.CtfChallanges
+                    CtfChallengeModel xxsChallenge = _ctfOptions.CtfChallenges
                         .Where(x => x.Type == CtfChallengeTypes.Xss)
                         .Single();
 
-                    _httpContextAccessor.HttpContext.Response.Headers.Add(xxsChallange.FlagKey, xxsChallange.Flag);
+                    _httpContextAccessor.HttpContext.Response.Headers.Add(xxsChallenge.FlagKey, xxsChallenge.Flag);
                 }
             }
 

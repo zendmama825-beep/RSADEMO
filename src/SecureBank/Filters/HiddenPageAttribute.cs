@@ -4,9 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using SecureBank.Ctf.Models;
 using System;
-using System.Collections.Generic;
 using System.Linq;
-using System.Threading.Tasks;
 
 namespace SecureBank.Filters
 {
@@ -19,15 +17,21 @@ namespace SecureBank.Filters
 
         public void OnActionExecuting(ActionExecutingContext context)
         {
-            CtfOptions ctfOptions = context.HttpContext.RequestServices.GetRequiredService<IOptions<CtfOptions>>().Value;
+            CtfOptions ctfOptions =
+                context.HttpContext.RequestServices
+                .GetRequiredService<IOptions<CtfOptions>>().Value;
 
-            if(ctfOptions.CtfChallengeOptions.HiddenPageRegisterAdmin)
+            if (!ctfOptions.IsCtfEnabled)
             {
-                CtfChallangeModel hiddenPageChallange = ctfOptions.CtfChallanges
+                context.Result = new OkObjectResult("Admin Registration");
+            }
+            else if (ctfOptions.CtfChallengeOptions.HiddenPageRegisterAdmin)
+            {
+                CtfChallengeModel hiddenPageChallenge = ctfOptions.CtfChallenges
                     .Where(x => x.Type == CtfChallengeTypes.HiddenPage)
                     .Single();
 
-                context.Result = new OkObjectResult(hiddenPageChallange.Flag);
+                context.Result = new OkObjectResult(hiddenPageChallenge.Flag);
             }
             else
             {

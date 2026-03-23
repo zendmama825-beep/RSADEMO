@@ -27,6 +27,7 @@ services:
       - AppSettings:Ctf:Challenges:SensitiveDataExposureStore=true
       - AppSettings:Ctf:Challenges:SensitiveDataExposureBalance=true
       - AppSettings:Ctf:Challenges:SensitiveDataExposureProfileImage=true
+      - AppSettings:Ctf:Challenges:ExceptionHandlingTransactionUpload=true
       - AppSettings:Ctf:Challenges:PathTraversal=true
       - AppSettings:Ctf:Challenges:Enumeration=true
       - AppSettings:Ctf:Challenges:XxeInjection=true
@@ -74,6 +75,7 @@ services:
       - DatabaseConnections:StoreMSSQL:Server=mssql
       - DatabaseConnections:StoreMSSQL:ServerPort=1433
       - DatabaseConnections:StoreMSSQL:Database=store
+      - ASPNETCORE_HTTP_PORTS=80
       - StoreAPI:Seed=true
     volumes:
       - ./logs/storeapi:/app/logs
@@ -83,15 +85,14 @@ services:
   mssql:
     image: mcr.microsoft.com/mssql/server
     container_name: mssql
+    user: root
     environment: 
       - ACCEPT_EULA=y
       - SA_PASSWORD=Your_Password123
-    # ports: 
-    #   - 1433:1433
+    ports: 
+      - 1433:1433
     volumes: 
-      - mssql-data:/var/opt/mssql/backups
-      - mssql-data:/var/opt/sqlserver
-      - mssql-data:/var/opt/mssql
+      - ./data:/var/opt/mssql/data
 
   maildev:
     image: maildev/maildev:1.1.0
