@@ -66,24 +66,20 @@ namespace SecureBank.DAL.DAO
 
         public virtual List<TransactionsByDayResp> GetTransactionsByDay(string myUsername)
         {
-            string withdrawalQuery = $@"
+            List<TransactionsByDayResp> withdrawals = _customerContext.TransactionsGroupdByDay
+                .FromSqlInterpolated($@"
                     SELECT TransactionDateTime, SUM(amount) as Amount
                         FROM Transactions
-                    WHERE senderId='{myUsername}'
-                    GROUP BY TransactionDateTime";
-
-            List<TransactionsByDayResp> withdrawals = _customerContext.TransactionsGroupdByDay
-                .FromSqlRaw(withdrawalQuery)
+                    WHERE senderId={myUsername}
+                    GROUP BY TransactionDateTime")
                 .ToList();
 
-            string depositQuery = $@"
+            List<TransactionsByDayResp> deposits = _customerContext.TransactionsGroupdByDay
+                .FromSqlInterpolated($@"
                     SELECT TransactionDateTime, SUM(amount) as Amount
                         FROM Transactions
-                    WHERE receiverId='{myUsername}'
-                    GROUP BY TransactionDateTime";
-
-            List<TransactionsByDayResp> deposits = _customerContext.TransactionsGroupdByDay
-                .FromSqlRaw(depositQuery)
+                    WHERE receiverId={myUsername}
+                    GROUP BY TransactionDateTime")
                 .ToList();
 
             List<TransactionsByDayResp> transactionsByDayRespList = new List<TransactionsByDayResp>();
